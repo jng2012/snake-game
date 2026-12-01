@@ -1,6 +1,6 @@
 // Coil service worker: caches the game so it plays offline.
 // Bump VERSION whenever you change index.html or the icons, so players get the update.
-const VERSION = 'coil-v1';
+const VERSION = 'coil-v2';
 const CORE = [
   '/',
   '/index.html',

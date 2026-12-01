@@ -21,7 +21,7 @@
 /* Layout: one screen. Score bar, effect strip, board. Short landscape moves the bar and strip to a side rail. */
 :root{
   --bg:#e9eef1; --board:#fbfdfd; --ink:#15262e; --muted:#546a74; --line:#d3dde2;
-  --snake:#17707a; --food:#e0533a;
+  --snake:#17707a; --food:#e0533a; --neon:#2bf01f; --glow:rgba(57,255,20,.75); --eye:#0b2a10;
   --shield:#2f67c9; --slow:#7350bd; --double:#a36a00; --shrink:#b83672;
   --on-accent:#ffffff; --veil:rgba(233,238,241,.82);
   --display:"Unbounded","Figtree",system-ui,sans-serif;
@@ -31,7 +31,7 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#0e181e; --board:#15242c; --ink:#e6f0f2; --muted:#93abb5; --line:#26394390;
-    --snake:#58c9bd; --food:#ff7d61;
+    --snake:#58c9bd; --food:#ff7d61; --neon:#39ff14; --glow:rgba(57,255,20,.9); --eye:#06210a;
     --shield:#79a7ff; --slow:#b497f5; --double:#f0b63f; --shrink:#f27fb2;
     --on-accent:#0b1a1f; --veil:rgba(14,24,30,.82);
     color-scheme:dark;
@@ -39,7 +39,7 @@
 }
 :root[data-theme="dark"]{
   --bg:#0e181e; --board:#15242c; --ink:#e6f0f2; --muted:#93abb5; --line:#26394390;
-  --snake:#58c9bd; --food:#ff7d61;
+  --snake:#58c9bd; --food:#ff7d61; --neon:#39ff14; --glow:rgba(57,255,20,.9); --eye:#06210a;
   --shield:#79a7ff; --slow:#b497f5; --double:#f0b63f; --shrink:#f27fb2;
   --on-accent:#0b1a1f; --veil:rgba(14,24,30,.82);
   color-scheme:dark;
@@ -306,7 +306,7 @@ function hud(){
 /* ---------- drawing ---------- */
 function readColors(){
   const css = getComputedStyle(document.documentElement);
-  ['board','ink','muted','line','snake','food','shield','slow','double','shrink','on-accent']
+  ['board','ink','muted','line','snake','neon','glow','eye','food','shield','slow','double','shrink','on-accent']
     .forEach(n => colors[n] = css.getPropertyValue('--' + n).trim());
   document.querySelectorAll('canvas[data-icon]').forEach(c => {
     c.width = c.height = 102;
@@ -372,11 +372,26 @@ function draw(){
   pts[0] = between(S.snake[1], S.snake[0]);
   if (S.prevTail) pts.push(between(S.prevTail, S.snake[S.snake.length - 1]));
   const flash = phase === 'dying' && Math.floor(dyingFor / 110) % 2 === 0;
-  const bodyColor = flash ? colors.food : colors.snake;
+  const bodyColor = flash ? colors.food : colors.neon;
   ctx.save();
   ctx.strokeStyle = bodyColor; ctx.lineCap = ctx.lineJoin = 'round';
   ctx.globalAlpha = S.ghost ? .6 : 1;
   const n = pts.length;
+  const segs = [];
+  for (let i = n - 2; i >= 0; i--) {
+    const a = pts[i], b = pts[i+1];
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const wrapped = Math.abs(dx) > 1.001 || Math.abs(dy) > 1.001;
+    if (dx > 1.001) dx -= S.cols; if (dx < -1.001) dx += S.cols;
+    if (dy > 1.001) dy -= S.rows; if (dy < -1.001) dy += S.rows;
+    segs.push([a.x, a.y, a.x + dx, a.y + dy]);
+    if (wrapped) segs.push([b.x - dx, b.y - dy, b.x, b.y]);
+  }
+  ctx.save();
+  ctx.shadowColor = flash ? colors.food : colors.glow; ctx.shadowBlur = cell * .9;
+  ctx.lineWidth = cell * .55; ctx.beginPath();
+  segs.forEach(([x1, y1, x2, y2]) => { ctx.moveTo(px(x1), px(y1)); ctx.lineTo(px(x2), px(y2)); });
+  ctx.stroke(); ctx.restore();
   for (let i = n - 2; i >= 0; i--) {
     const a = pts[i], b = pts[i+1];
     let dx = b.x - a.x, dy = b.y - a.y;
@@ -394,8 +409,9 @@ function draw(){
   for (const ox of [-S.cols, 0, S.cols]) for (const oy of [-S.rows, 0, S.rows]) {
     const x = px(hx + ox), y = px(hy + oy);
     if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
-    disc(ctx, x, y, cell * .47, bodyColor);
-    [-1, 1].forEach(k => disc(ctx, x + d.x*cell*.14 - d.y*k*cell*.19, y + d.y*cell*.14 + d.x*k*cell*.19, cell * .1, colors['on-accent']));
+    ctx.save(); ctx.shadowColor = flash ? colors.food : colors.glow; ctx.shadowBlur = cell * .9;
+    disc(ctx, x, y, cell * .47, bodyColor); ctx.restore();
+    [-1, 1].forEach(k => disc(ctx, x + d.x*cell*.14 - d.y*k*cell*.19, y + d.y*cell*.14 + d.x*k*cell*.19, cell * .1, colors.eye));
     if (S.shield) { ctx.strokeStyle = colors.shield; ctx.lineWidth = Math.max(2, cell * .13); ctx.beginPath(); ctx.arc(x, y, cell * .72, 0, Math.PI * 2); ctx.stroke(); }
   }
   ctx.restore();
